@@ -90,7 +90,7 @@ public final class EventosPlugin extends JavaPlugin implements Listener, Command
         p.setGameMode(s.gameMode);
         p.setHealth(Math.max(1.0, Math.min(s.health, p.getMaxHealth())));
         p.setFoodLevel(s.food);
-        p.setSaturation(s.saturation);
+        p.setSaturation((float)s.saturation);
         p.setLevel(s.level);
         p.setExp(s.exp);
         p.setAllowFlight(s.allowFlight);
