@@ -1,0 +1,9 @@
+arena:
+  world: ""
+  x: 0.5
+  y: 100.0
+  z: 0.5
+  yaw: 0.0
+  pitch: 0.0
+admin-radius: 80
+pvp-default: true
