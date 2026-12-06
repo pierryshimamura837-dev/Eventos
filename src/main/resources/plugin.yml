@@ -1,0 +1,15 @@
+name: Eventos
+version: 1.0.0
+main: br.com.eventos.EventosPlugin
+api-version: '1.21'
+author: Eventos
+description: Sistema de eventos UHC, Sword, Sumo, Mace e Crystal.
+commands:
+  evento:
+    description: Comandos do sistema de eventos
+    usage: /evento
+    aliases: [ev]
+permissions:
+  eventos.admin:
+    description: Permite administrar eventos
+    default: op
