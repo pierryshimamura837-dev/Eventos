@@ -1,0 +1,15 @@
+name: AntiLag
+version: 1.0.0
+main: br.com.antilag.AntiLagPlugin
+api-version: '1.21'
+author: Eventos
+description: Monitoramento e proteção configurável contra sobrecarga no Paper.
+commands:
+  antilag:
+    description: Painel e comandos do AntiLag
+    usage: /antilag
+    aliases: [al]
+permissions:
+  antilag.admin:
+    description: Permite administrar o AntiLag
+    default: op
