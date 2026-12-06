@@ -1,0 +1,15 @@
+name: EnderPlus
+version: 1.0.0
+main: br.com.enderplus.EnderPlusPlugin
+api-version: '1.21'
+author: Eventos
+description: Ender Chest expandido com 54 slots e armazenamento persistente.
+commands:
+  enderchest:
+    description: Abre seu Ender Chest expandido
+    usage: /enderchest
+    aliases: [ec, echest]
+permissions:
+  enderplus.use:
+    description: Permite abrir o Ender Chest expandido
+    default: true
