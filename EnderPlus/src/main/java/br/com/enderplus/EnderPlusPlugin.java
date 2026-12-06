@@ -81,6 +81,11 @@ public final class EnderPlusPlugin extends JavaPlugin implements Listener {
     }
 
     private void openEnderChest(Player player) {
+        // Se já houver um Ender Chest expandido aberto, feche-o primeiro
+        // para salvar seu conteúdo antes de carregar a nova tela.
+        if (openInventories.containsKey(player.getUniqueId())) {
+            player.closeInventory();
+        }
         Inventory inventory = createInventory(player);
         player.openInventory(inventory);
     }
