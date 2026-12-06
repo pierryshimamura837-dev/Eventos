@@ -1,0 +1,25 @@
+monitor:
+  interval-seconds: 10
+  alert-tps-below: 18.0
+  alert-mspt-above: 45.0
+
+entities:
+  enabled: true
+  scan-interval-seconds: 30
+  max-dropped-items-per-chunk: 80
+  max-living-entities-per-chunk: 100
+  remove-excess-dropped-items: false
+  protect-named-mobs: true
+
+fluid-machine:
+  enabled: true
+  window-ticks: 20
+  max-flow-events-per-chunk: 120
+  cooldown-ticks: 100
+  # ALERT_ONLY apenas avisa. CANCEL_FLOW bloqueia temporariamente novos fluxos
+  # no chunk suspeito. Use CANCEL_FLOW somente após testar suas farms.
+  mode: ALERT_ONLY
+
+alerts:
+  console: true
+  admins-online: true
