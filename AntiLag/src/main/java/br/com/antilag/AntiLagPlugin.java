@@ -23,6 +23,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class AntiLagPlugin extends JavaPlugin implements Listener, CommandExecutor, TabCompleter {
     private final Map<String, Deque<Long>> fluidEvents = new ConcurrentHashMap<>();
     private final Map<String, Long> protectedUntil = new ConcurrentHashMap<>();
+    private final Map<String, Long> alertCooldowns = new ConcurrentHashMap<>();
     private long lastTickNanos;
     private double measuredMspt;
     private long samples;
@@ -59,7 +60,12 @@ public final class AntiLagPlugin extends JavaPlugin implements Listener, Command
         }
     }
 
+    private boolean systemEnabled() {
+        return getConfig().getBoolean("system.enabled", true);
+    }
+
     private void monitorServer() {
+        if (!systemEnabled()) return;
         double[] tps = Bukkit.getServer().getTPS();
         double tps1 = tps.length > 0 ? Math.min(20.0, tps[0]) : 20.0;
         double thresholdTps = getConfig().getDouble("monitor.alert-tps-below", 18.0);
@@ -67,12 +73,12 @@ public final class AntiLagPlugin extends JavaPlugin implements Listener, Command
         if (tps1 < thresholdTps || measuredMspt > thresholdMspt) {
             String message = String.format(Locale.US,
                     "§c[AntiLag] Desempenho baixo: TPS %.2f | MSPT estimado %.2f", tps1, measuredMspt);
-            alertAdmins(message);
+            alertAdmins(message, "performance");
         }
     }
 
     private void scanLoadedChunks() {
-        if (!getConfig().getBoolean("entities.enabled", true)) return;
+        if (!systemEnabled() || !getConfig().getBoolean("entities.enabled", true)) return;
         int maxItems = getConfig().getInt("entities.max-dropped-items-per-chunk", 80);
         int maxLiving = getConfig().getInt("entities.max-living-entities-per-chunk", 100);
         boolean removeItems = getConfig().getBoolean("entities.remove-excess-dropped-items", false);
@@ -93,7 +99,8 @@ public final class AntiLagPlugin extends JavaPlugin implements Listener, Command
                 if (items > maxItems || living > maxLiving) {
                     alertAdmins("§e[AntiLag] Concentração alta em " + world.getName() +
                             " chunk " + chunk.getX() + "," + chunk.getZ() +
-                            " | itens: " + items + " | criaturas: " + living);
+                            " | itens: " + items + " | criaturas: " + living,
+                            "entities:" + world.getUID() + ":" + chunk.getX() + ":" + chunk.getZ());
                     if (removeItems && items > maxItems) {
                         int excess = items - maxItems;
                         for (Item item : dropped) {
@@ -111,7 +118,7 @@ public final class AntiLagPlugin extends JavaPlugin implements Listener, Command
 
     @EventHandler(ignoreCancelled = true)
     public void onFluidFlow(BlockFromToEvent event) {
-        if (!getConfig().getBoolean("fluid-machine.enabled", true)) return;
+        if (!systemEnabled() || !getConfig().getBoolean("fluid-machine.enabled", true)) return;
         long now = Bukkit.getCurrentTick();
         String key = chunkKey(event.getBlock().getWorld(), event.getBlock().getChunk());
         Long until = protectedUntil.get(key);
@@ -133,7 +140,8 @@ public final class AntiLagPlugin extends JavaPlugin implements Listener, Command
                 alertAdmins("§c[AntiLag] Possível máquina de fluxo repetitivo detectada em " +
                         event.getBlock().getWorld().getName() + " chunk " +
                         event.getBlock().getChunk().getX() + "," + event.getBlock().getChunk().getZ() +
-                        " | " + times.size() + " atualizações em " + window + " ticks.");
+                        " | " + times.size() + " atualizações em " + window + " ticks.",
+                        "fluid:" + key);
                 if ("CANCEL_FLOW".equalsIgnoreCase(getConfig().getString("fluid-machine.mode", "ALERT_ONLY"))) {
                     event.setCancelled(true);
                 }
@@ -148,9 +156,17 @@ public final class AntiLagPlugin extends JavaPlugin implements Listener, Command
         return world.getUID() + ":" + chunk.getX() + ":" + chunk.getZ();
     }
 
-    private void alertAdmins(String message) {
+    private void alertAdmins(String message, String alertKey) {
+        long now = System.currentTimeMillis();
+        long cooldown = Math.max(10, getConfig().getLong("alerts.cooldown-seconds", 60)) * 1000L;
+        Long last = alertCooldowns.put(alertKey, now);
+        if (last != null && now - last < cooldown) return;
+        if (alertCooldowns.size() > 4096) {
+            alertCooldowns.entrySet().removeIf(entry -> now - entry.getValue() > cooldown * 2);
+        }
         if (getConfig().getBoolean("alerts.console", true)) getLogger().warning(message.replaceAll("§[0-9a-fk-or]", ""));
-        if (getConfig().getBoolean("alerts.admins-online", true)) {
+        if (getConfig().getBoolean("alerts.chat-enabled", true) &&
+                getConfig().getBoolean("alerts.admins-online", true)) {
             for (Player player : Bukkit.getOnlinePlayers()) {
                 if (player.isOp() || player.hasPermission("antilag.admin")) player.sendMessage(message);
             }
@@ -173,12 +189,31 @@ public final class AntiLagPlugin extends JavaPlugin implements Listener, Command
             sender.sendMessage("§6AntiLag §7- Status");
             sender.sendMessage(String.format(Locale.US, "§fTPS: §a%.2f §7| MSPT estimado: §e%.2f", Math.min(20, tps), measuredMspt));
             sender.sendMessage("§fMundos: §e" + Bukkit.getWorlds().size() + " §7| Jogadores: §e" + Bukkit.getOnlinePlayers().size());
+            sender.sendMessage("§fSistema: " + (systemEnabled() ? "§aON" : "§cOFF") +
+                    " §7| Mensagens no chat: " + (getConfig().getBoolean("alerts.chat-enabled", true) ? "§aON" : "§cOFF"));
             sender.sendMessage("§fProteção de água: §e" + getConfig().getString("fluid-machine.mode", "ALERT_ONLY"));
-            sender.sendMessage("§7Use /antilag scan, /antilag alerts on|off ou /antilag reload");
+            sender.sendMessage("§7Use /antilag on|off, /antilag msg on|off, /antilag scan ou /antilag reload");
             sender.sendMessage("§8§m------------------------------");
             return true;
         }
         switch (args[0].toLowerCase(Locale.ROOT)) {
+            case "on", "off" -> {
+                boolean enabled = args[0].equalsIgnoreCase("on");
+                getConfig().set("system.enabled", enabled);
+                saveConfig();
+                sender.sendMessage("§6[AntiLag] §fMonitoramento: " + (enabled ? "§aATIVADO" : "§cDESATIVADO"));
+            }
+            case "msg" -> {
+                if (args.length < 2 || !(args[1].equalsIgnoreCase("on") || args[1].equalsIgnoreCase("off"))) {
+                    sender.sendMessage("§cUse: /antilag msg on|off");
+                    return true;
+                }
+                boolean enabled = args[1].equalsIgnoreCase("on");
+                getConfig().set("alerts.chat-enabled", enabled);
+                saveConfig();
+                sender.sendMessage("§6[AntiLag] §fMensagens automáticas no chat: " +
+                        (enabled ? "§aATIVADAS" : "§cDESATIVADAS"));
+            }
             case "scan" -> {
                 if (!(sender instanceof Player player)) {
                     sender.sendMessage("§cUse esse comando dentro do jogo.");
@@ -203,7 +238,7 @@ public final class AntiLagPlugin extends JavaPlugin implements Listener, Command
                 reloadConfig();
                 sender.sendMessage("§aConfiguração do AntiLag recarregada.");
             }
-            default -> sender.sendMessage("§cComandos: /antilag, /antilag status, /antilag scan, /antilag alerts on|off, /antilag reload");
+            default -> sender.sendMessage("§cComandos: /antilag status, /antilag on|off, /antilag msg on|off, /antilag scan, /antilag alerts on|off, /antilag reload");
         }
         return true;
     }
@@ -211,8 +246,8 @@ public final class AntiLagPlugin extends JavaPlugin implements Listener, Command
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (!isAdmin(sender)) return Collections.emptyList();
-        if (args.length == 1) return List.of("status", "scan", "alerts", "reload");
-        if (args.length == 2 && args[0].equalsIgnoreCase("alerts")) return List.of("on", "off");
+        if (args.length == 1) return List.of("status", "on", "off", "msg", "scan", "alerts", "reload");
+        if (args.length == 2 && (args[0].equalsIgnoreCase("alerts") || args[0].equalsIgnoreCase("msg"))) return List.of("on", "off");
         return Collections.emptyList();
     }
 }
