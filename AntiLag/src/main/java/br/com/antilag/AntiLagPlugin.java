@@ -159,8 +159,9 @@ public final class AntiLagPlugin extends JavaPlugin implements Listener, Command
     private void alertAdmins(String message, String alertKey) {
         long now = System.currentTimeMillis();
         long cooldown = Math.max(10, getConfig().getLong("alerts.cooldown-seconds", 60)) * 1000L;
-        Long last = alertCooldowns.put(alertKey, now);
+        Long last = alertCooldowns.get(alertKey);
         if (last != null && now - last < cooldown) return;
+        alertCooldowns.put(alertKey, now);
         if (alertCooldowns.size() > 4096) {
             alertCooldowns.entrySet().removeIf(entry -> now - entry.getValue() > cooldown * 2);
         }
