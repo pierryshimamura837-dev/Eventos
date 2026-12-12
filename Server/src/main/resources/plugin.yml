@@ -1,0 +1,15 @@
+name: ParadiseServer
+version: 1.0.0
+main: br.com.paradisemc.server.ParadiseServerPlugin
+api-version: '1.21.11'
+author: ParadiseMC
+description: Anuncios globais da equipe ParadiseMC
+commands:
+  server:
+    description: Envia um anuncio global da equipe
+    usage: /server msg <texto>
+    permission: paradiseserver.announce
+permissions:
+  paradiseserver.announce:
+    description: Permite enviar anuncios globais
+    default: op
