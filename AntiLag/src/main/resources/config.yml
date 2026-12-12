@@ -1,3 +1,6 @@
+system:
+  enabled: true
+
 monitor:
   interval-seconds: 10
   alert-tps-below: 18.0
@@ -23,3 +26,5 @@ fluid-machine:
 alerts:
   console: true
   admins-online: true
+  chat-enabled: true
+  cooldown-seconds: 60
