@@ -1,0 +1,15 @@
+name: ParadiseTags
+version: 1.0.0
+main: br.paradise.tags.ParadiseTags
+api-version: '1.21.11'
+author: ParadiseMC
+description: Sistema de tags VIP da ParadiseMC.
+commands:
+  tag:
+    description: Define ou remove a tag VIP de um jogador.
+    usage: /settag <jogador> <tag> <duracao>
+    aliases: [settag]
+  vip:
+    description: Abre o menu administrativo de VIPs.
+    usage: /vips menu
+    aliases: [vips]
